@@ -1,0 +1,31 @@
+# Dados persistentes
+/data/
+
+# Backups gerados
+/backups/*.tar.gz
+/backups/*.tar.gz.age
+/backups/.*.tmp
+/backups/last-backup.status
+/backups/.telegram-*
+
+# Testes de restauração
+/restore-test/
+/restore-test-new/
+
+# Credenciais e arquivos locais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema operacional e editores
+.DS_Store
+.vscode/
+
+/backups/backup.sh.before-telegram

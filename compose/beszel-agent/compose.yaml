@@ -1,0 +1,18 @@
+
+services:
+  beszel-agent:
+    image: henrygd/beszel-agent:latest
+    container_name: beszel-agent
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /srv/infra-lab/data/beszel-agent:/var/lib/beszel-agent
+      - /srv/infra-lab/data/beszel-socket:/beszel_socket
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      LISTEN: /beszel_socket/beszel.sock
+      HUB_URL: http://localhost:8090
+    env_file:
+      - /etc/infra-lab/beszel-agent.env
+    security_opt:
+      - no-new-privileges:true
