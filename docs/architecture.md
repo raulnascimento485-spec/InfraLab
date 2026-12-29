@@ -42,6 +42,31 @@ Os serviços são vinculados ao endereço de loopback, evitando sua publicação
 
 O acesso é restrito aos dispositivos autorizados na Tailnet.
 
+### Administração via SSH
+
+A administração do servidor é realizada pela conta `raul`, por meio de SSH sobre a rede privada do Tailscale.
+
+A autenticação utiliza exclusivamente chaves públicas Ed25519:
+
+| Dispositivo | Identificação da chave |
+|---|---|
+| Poco X6 Pro | `poco-x6-pro` |
+| Desktop CachyOS | `cachyos-infra-lab` |
+
+As chaves públicas autorizadas ficam em `~/.ssh/authorized_keys` no servidor. As respectivas chaves privadas permanecem nos dispositivos clientes e são protegidas por passphrase.
+
+A configuração efetiva do OpenSSH estabelece:
+
+- `PasswordAuthentication no`: autenticação por senha desabilitada.
+- `PubkeyAuthentication yes`: autenticação por chave pública habilitada.
+- `KbdInteractiveAuthentication no`: autenticação interativa desabilitada.
+- `PermitRootLogin no`: login SSH direto como root desabilitado.
+- `MaxAuthTries 3`: limite de três tentativas de autenticação.
+
+A configuração local está em `/etc/ssh/sshd_config.d/00-local-hardening.conf`, carregada antes das configurações do Cloud-Init.
+
+A configuração foi validada com `sshd -t` e `sshd -T`, e o acesso por chave foi testado com sucesso a partir dos dois dispositivos.
+
 ## Diagrama simplificado
 
 ```text
