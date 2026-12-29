@@ -1,0 +1,66 @@
+# Arquitetura do InfraLab
+
+## Visão geral
+
+O InfraLab utiliza Docker Compose para executar serviços de monitoramento em um servidor Ubuntu Server.
+
+O acesso remoto é realizado por meio do Tailscale, sem necessidade de expor diretamente os serviços à internet.
+
+## Componentes
+
+| Componente | Responsabilidade |
+|---|---|
+| Uptime Kuma | Monitoramento de disponibilidade dos serviços |
+| Beszel | Dashboard de métricas e recursos do servidor |
+| Beszel Agent | Coleta de métricas do host para o Beszel |
+| Docker Compose | Gerenciamento dos containers |
+| Tailscale | Conectividade privada entre dispositivos |
+| Tailscale Serve | Acesso HTTPS aos painéis pela Tailnet |
+
+## Redes e comunicação
+
+Os serviços utilizam diferentes modos de rede:
+
+- `beszel_default`: rede bridge do Beszel.
+- `infra-kuma`: rede bridge do Uptime Kuma.
+- `host`: modo de rede utilizado pelo Beszel Agent.
+
+O Beszel Agent utiliza a rede do host e se conecta ao painel por meio de `http://localhost:8090`.
+
+O agente também utiliza o socket Unix `/beszel_socket/beszel.sock` para comunicação com o ambiente Beszel.
+
+## Acesso remoto
+
+O Tailscale Serve encaminha as requisições HTTPS para os serviços locais:
+
+| Serviço | Endereço local |
+|---|---|
+| Beszel | `127.0.0.1:8090` |
+| Uptime Kuma | `127.0.0.1:3001` |
+
+Os serviços são vinculados ao endereço de loopback, evitando sua publicação direta na interface de rede local.
+
+O acesso é restrito aos dispositivos autorizados na Tailnet.
+
+## Diagrama simplificado
+
+```text
+Dispositivos autorizados
+          |
+       Tailscale
+          |
+    Tailscale Serve
+       /       \
+   Beszel    Uptime Kuma
+     |           |
+ beszel_default  infra-kuma
+     |
+  localhost:8090
+     |
+ Beszel Agent
+  (host network)
+     |
+  Unix socket
+```
+
+*Nota: o diagrama representa os componentes, não todas as conexões de rede entre eles.*
