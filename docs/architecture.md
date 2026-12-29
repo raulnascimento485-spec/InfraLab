@@ -64,3 +64,20 @@ Dispositivos autorizados
 ```
 
 *Nota: o diagrama representa os componentes, não todas as conexões de rede entre eles.*
+
+## Topologia física
+
+O laboratório utiliza a rede doméstica compartilhada, fornecida por um roteador com conectividade Wi-Fi de 2,4 GHz, Wi-Fi de 5 GHz e Ethernet.
+
+| Equipamento | Conexão | Utilização |
+|---|---|---|
+| Dell Inspiron 11-3168 | Wi-Fi 2,4 GHz | Ubuntu Server / InfraLab |
+| Desktop | Ethernet | CachyOS / Administração e desenvolvimento |
+| Dispositivos domésticos | Wi-Fi 5 GHz | Uso pessoal, familiar e visitas |
+| Poco X6 Pro | Wi-Fi ou rede móvel | Administração remota via Termux, Tailscale e SSH |
+
+O gateway da rede doméstica é `192.168.1.1`. O servidor Dell utiliza o endereço `192.168.1.9`.
+
+A banda de 5 GHz atende aos dispositivos domésticos e não representa um equipamento dedicado ao laboratório.
+
+O acesso remoto ao servidor é realizado por meio do Tailscale, permitindo administração mesmo fora da rede local.
