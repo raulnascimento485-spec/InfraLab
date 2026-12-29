@@ -339,6 +339,83 @@ sudo logrotate -d /etc/logrotate.conf
 
 Durante a inicialização do sistema, o journald registrou um aviso de mensagens que não foram encaminhadas ao syslog. O evento foi identificado nos registros de inicialização e permanece como ponto de atenção para futuras verificações.
 
+## Firewall e controle de acesso à rede
+
+O servidor utiliza UFW como interface de gerenciamento do firewall, com regras implementadas por meio de iptables/nftables.
+
+### Política padrão
+
+Na auditoria realizada, o UFW estava ativo com as seguintes políticas:
+
+| Direção | Política |
+|---|---|
+| Entrada (incoming) | Deny |
+| Saída (outgoing) | Allow |
+| Tráfego roteado (routed) | Deny |
+
+O registro de eventos do firewall estava habilitado no nível `low`.
+
+### Regras de entrada
+
+As regras identificadas foram:
+
+| Interface | Destino | Origem | Ação |
+|---|---|---|---|
+| `tailscale0` | TCP 22 | Qualquer dispositivo pela interface Tailscale | Allow |
+| `br-infra-kuma` | `172.18.0.1:22` | `172.18.0.2` | Allow |
+| `br-infra-kuma` | `172.18.0.1:8081` | `172.18.0.2` | Allow |
+
+Também existe uma regra IPv6 permitindo SSH pela interface Tailscale.
+
+As duas regras da rede Docker permitem a comunicação do container com serviços específicos do host.
+
+### Portas e serviços expostos
+
+Na auditoria, foram identificados os seguintes listeners:
+
+| Serviço | Endereço de escuta | Porta |
+|---|---|---|
+| SSH | Todas as interfaces | TCP 22 |
+| Beszel Hub | `127.0.0.1` | TCP 8090 |
+| Uptime Kuma | `127.0.0.1` | TCP 3001 |
+| Backup-check | `172.18.0.1` | TCP 8081 |
+| Tailscale Serve | Interface Tailscale | TCP 443 e 8443 |
+| Tailscale | Todas as interfaces | UDP 41641 |
+
+Os serviços web Beszel e Uptime Kuma são publicados somente no loopback. O acesso remoto a eles ocorre pela infraestrutura privada do Tailscale.
+
+### Integração com Docker
+
+O Docker mantém suas próprias cadeias de encaminhamento, incluindo `DOCKER-USER` e `DOCKER-FORWARD`.
+
+Na auditoria:
+
+- A cadeia `DOCKER-USER` não possuía regras adicionais.
+- As redes Docker possuíam regras próprias de encaminhamento.
+- Beszel e Uptime Kuma estavam publicados somente em `127.0.0.1`.
+- O agente Beszel não publicava portas diretamente no host.
+
+A ausência de regras em `DOCKER-USER` não significa ausência de filtragem. O comportamento depende também das regras do UFW e das configurações de publicação das portas.
+
+### Validação
+
+Comandos utilizados durante a auditoria:
+
+```bash
+sudo ufw status verbose
+sudo ufw status numbered
+sudo iptables -S
+sudo ip6tables -S
+sudo iptables -S DOCKER-USER
+sudo iptables -S DOCKER-FORWARD
+sudo ss -lntup
+sudo docker ps --format 'table {{.Names}}\t{{.Ports}}'
+```
+
+Na auditoria realizada, não foram identificadas portas dos serviços web publicadas diretamente em todas as interfaces ou no endereço LAN do servidor.
+
+As regras existentes foram mantidas, sem alterações durante a auditoria.
+
 ### Agendamento do backup
 
 O backup do InfraLab é executado diariamente às 03:00 pelo timer `infra-backup.timer`.
