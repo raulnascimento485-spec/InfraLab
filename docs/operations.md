@@ -161,6 +161,58 @@ Para verificar as permissões do diretório:
 
 O resultado esperado é `drwx------ 700 root:root`.
 
+## Usuários, grupos e permissões
+
+A administração do servidor é realizada pela conta `raul`, identificada pelo UID `1000`.
+
+A conta possui shell `/bin/bash` e pertence aos grupos:
+
+- `raul`: grupo principal.
+- `sudo`: execução de comandos com privilégios administrativos.
+- `adm`: acesso a determinados registros do sistema.
+- `cdrom`, `dip`, `plugdev` e `users`: grupos adicionais do sistema.
+
+A conta `root` é a única com UID `0`. O acesso SSH direto como root está desabilitado.
+
+### Privilégios administrativos
+
+A conta `raul` possui privilégios administrativos por meio do grupo `sudo`.
+
+A configuração `/etc/sudoers` estabelece:
+
+- `env_reset`: redefinição do ambiente ao executar comandos.
+- `secure_path`: utilização de um PATH controlado.
+- `use_pty`: utilização de pseudo-terminal.
+- `%sudo ALL=(ALL:ALL) ALL`: permite aos membros do grupo executar comandos como qualquer usuário.
+
+Não foram identificadas regras personalizadas em `/etc/sudoers.d`.
+
+A configuração foi validada com `visudo -c`, sem erros de sintaxe.
+
+### Permissões da conta e do SSH
+
+As permissões verificadas são:
+
+| Caminho | Proprietário | Permissão |
+|---|---|---|
+| `/home/raul` | `raul:raul` | `750` |
+| `/home/raul/.ssh` | `raul:raul` | `700` |
+| `/home/raul/.ssh/authorized_keys` | `raul:raul` | `600` |
+| `/home/raul/.ssh/config` | `raul:raul` | `600` |
+| Chave privada do GitHub | `raul:raul` | `600` |
+| Chave pública do GitHub | `raul:raul` | `644` |
+
+As chaves privadas permanecem protegidas contra leitura por outros usuários. As chaves públicas podem ser legíveis por outros usuários.
+
+### Validação
+
+- Somente `raul` foi identificado como membro do grupo `sudo`.
+- A conta `root` é a única com UID `0`.
+- O diretório SSH possui permissão `700`.
+- O arquivo `authorized_keys` possui permissão `600`.
+- A configuração do sudoers passou na validação com `visudo -c`.
+- A autenticação SSH por chave pública foi testada a partir do Poco X6 Pro e do desktop CachyOS.
+
 ## Restauração e recuperação
 
 ### Localização dos backups
