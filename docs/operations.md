@@ -213,6 +213,117 @@ As chaves privadas permanecem protegidas contra leitura por outros usuários. As
 - A configuração do sudoers passou na validação com `visudo -c`.
 - A autenticação SSH por chave pública foi testada a partir do Poco X6 Pro e do desktop CachyOS.
 
+## Gerenciamento de serviços com systemd
+
+O `systemd` gerencia os serviços do sistema, controla sua inicialização e permite agendar tarefas periódicas por meio de timers.
+
+O estado geral do gerenciador foi verificado com:
+
+```bash
+systemctl is-system-running
+```
+
+O resultado obtido foi `running`.
+
+Para identificar unidades com falha:
+
+```bash
+sudo systemctl --failed --no-pager
+```
+
+Na auditoria realizada, nenhuma unidade apresentou falha.
+
+### Agendamento do backup
+
+O backup do InfraLab é executado diariamente às 03:00 pelo timer `infra-backup.timer`.
+
+| Propriedade | Configuração |
+|---|---|
+| Unidade | `infra-backup.timer` |
+| Agendamento | Diariamente às 03:00 |
+| `Persistent` | `true` |
+| Serviço acionado | `infra-backup.service` |
+| Estado verificado | `active (waiting)` |
+
+A opção `Persistent=true` permite que uma execução perdida enquanto o sistema estava desligado seja considerada quando o timer voltar a ficar ativo.
+
+O serviço `infra-backup.service` utiliza `Type=oneshot`: executa o script de backup e termina. Por isso, seu estado `inactive (dead)` após uma execução bem-sucedida é esperado e não representa uma falha.
+
+Para consultar o timer e sua próxima execução:
+
+```bash
+systemctl list-timers infra-backup.timer --no-pager
+```
+
+Para consultar o resultado da última execução:
+
+```bash
+sudo systemctl status infra-backup.service --no-pager
+sudo journalctl -u infra-backup.service -n 50 --no-pager
+```
+
+### Verificador de backup
+
+O serviço `backup-check.service` disponibiliza um endpoint HTTP de verificação do último backup.
+
+Ele é executado continuamente com uma conta de sistema dedicada:
+
+| Propriedade | Configuração |
+|---|---|
+| Usuário e grupo | `backup-check` |
+| Tipo | `simple` |
+| Reinicialização | `always` |
+| Intervalo para reinício | 5 segundos |
+| Script executado | `/usr/local/lib/backup-check/backup-check.py` |
+| Endpoint | `172.18.0.1:8081/health` |
+
+A conta `backup-check` não possui shell interativo nem diretório pessoal. O arquivo de status fica em `/var/lib/backup-check/last-backup.status`, com proprietário `root:backup-check` e permissão `640`. O diretório possui permissão `750`.
+
+A unidade aplica restrições adicionais:
+
+- `NoNewPrivileges=true`: impede a obtenção de novos privilégios.
+- `ProtectSystem=strict`: restringe a escrita no sistema de arquivos.
+- `ProtectHome=true`: restringe o acesso aos diretórios pessoais.
+- `PrivateTmp=true`: fornece diretório temporário privado.
+- `RestrictSUIDSGID=true`: restringe operações relacionadas a SUID e SGID.
+- `CapabilityBoundingSet=`: remove as capabilities do processo.
+- `RestrictAddressFamilies=AF_INET`: limita as famílias de endereços de rede permitidas.
+
+O serviço foi validado como ativo, executando com a conta dedicada e respondendo HTTP 200 no endpoint `/health`. Uma rota inexistente respondeu HTTP 404.
+
+Para consultar sua configuração e estado:
+
+```bash
+sudo systemctl status backup-check.service --no-pager
+sudo systemctl cat backup-check.service
+sudo systemd-analyze security backup-check.service
+```
+
+A análise de segurança retornou nível de exposição `5.2 MEDIUM`. Esse resultado representa a avaliação da ferramenta, não uma garantia absoluta de segurança.
+
+### Validação e diagnóstico
+
+Comandos úteis para a administração das unidades:
+
+```bash
+# Estado geral do systemd
+systemctl is-system-running
+
+# Unidades com falha
+sudo systemctl --failed --no-pager
+
+# Serviços em execução
+systemctl list-units --type=service --state=running --no-pager
+
+# Timers ativos
+systemctl list-timers --no-pager
+
+# Logs de uma unidade específica
+sudo journalctl -u backup-check.service -n 50 --no-pager
+```
+
+A gravação do novo arquivo de status pelo próximo backup agendado ainda precisa ser validada após a alteração do script. Portanto, o funcionamento do endpoint foi testado, mas a integração completa com a próxima execução do backup permanece pendente de confirmação.
+
 ## Restauração e recuperação
 
 ### Localização dos backups
