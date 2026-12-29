@@ -130,3 +130,129 @@ sudo docker compose up -d
 ```
 
 Antes de atualizar, recomenda-se verificar se existe backup recente e válido.
+
+## Restauração e recuperação
+
+### Localização dos backups
+
+Os backups locais ficam em:
+
+`/srv/infra-lab/backups/`
+
+Existem duas versões dos arquivos:
+
+- `.tar.gz`: arquivo compactado original.
+- `.tar.gz.age`: arquivo criptografado para armazenamento externo.
+
+A chave privada age deve ser preservada separadamente do servidor.
+
+### Verificação do arquivo
+
+Listar o conteúdo de um backup:
+
+    sudo tar -tzf /srv/infra-lab/backups/ARQUIVO.tar.gz
+
+Verificar a integridade do arquivo:
+
+    sudo tar -tzf /srv/infra-lab/backups/ARQUIVO.tar.gz > /dev/null \
+      && echo "ARQUIVO ÍNTEGRO"
+
+### Extração em diretório separado
+
+Nunca extraia um backup diretamente sobre os dados de produção durante um teste.
+
+Criar um diretório protegido:
+
+    sudo mkdir -m 700 /srv/infra-lab/restore-test
+
+Extrair o arquivo:
+
+    sudo tar -xzf /srv/infra-lab/backups/ARQUIVO.tar.gz \
+      -C /srv/infra-lab/restore-test
+
+Os arquivos restaurados podem conter bancos de dados, credenciais e chaves privadas. Mantenha o diretório protegido.
+
+### Verificação dos bancos SQLite
+
+Os bancos utilizados pelos serviços são:
+
+- Beszel: `data/beszel/data.db`
+- Beszel: `data/beszel/auxiliary.db`
+- Uptime Kuma: `data/uptime-kuma/kuma.db`
+
+Verificar a integridade dos bancos em modo somente leitura:
+
+    sudo python3 - <<'PY'
+    import sqlite3
+    from pathlib import Path
+
+    base = Path("/srv/infra-lab/restore-test/data")
+
+    databases = [
+        base / "beszel/data.db",
+        base / "beszel/auxiliary.db",
+        base / "uptime-kuma/kuma.db",
+    ]
+
+    for db in databases:
+        print(f"\n{db.name}:")
+        uri = db.resolve().as_uri() + "?mode=ro"
+
+        with sqlite3.connect(uri, uri=True) as conn:
+            result = conn.execute("PRAGMA integrity_check").fetchone()[0]
+
+        print(result)
+    PY
+
+O resultado esperado para cada banco é `ok`.
+
+### Teste isolado das aplicações
+
+A restauração deve ser testada sem interferir nos serviços de produção.
+
+Cuidados:
+
+- Não iniciar diretamente os arquivos Compose originais extraídos do backup.
+- Criar um Compose separado, com diretórios de dados exclusivos.
+- Utilizar portas locais diferentes das portas de produção.
+- Não conectar a cópia de teste às redes de produção.
+- Bloquear a saída externa da rede de teste antes de iniciar as aplicações.
+
+No teste realizado em 29/12/2026:
+
+| Serviço | Porta de teste | Resultado |
+|---|---:|---|
+| Beszel | 18090 | HTTP 200 |
+| Uptime Kuma | 13001 | HTTP 302 |
+
+As duas portas foram vinculadas exclusivamente a `127.0.0.1`.
+
+Os três bancos SQLite passaram no teste de integridade. Beszel iniciou com os dados recuperados e Uptime Kuma conectou ao banco restaurado.
+
+### Limitações do teste
+
+O Beszel Agent não foi iniciado durante o teste, pois utiliza rede do host, socket do Docker e credenciais externas.
+
+Também não foi realizado um teste completo de reconstrução do servidor a partir de uma instalação limpa.
+
+Portanto, a restauração do Agent e a recuperação integral do ambiente ainda precisam ser validadas separadamente.
+
+### Limpeza do ambiente de teste
+
+Após concluir a validação, remover os containers e a rede de teste:
+
+    sudo docker compose \
+      -p infra-restore-20261229 \
+      -f /srv/infra-lab/restore-test-2026-12-29/compose.restore.yaml \
+      down
+
+A remoção dos containers não apaga os dados dos diretórios vinculados.
+
+Antes de remover o diretório de restauração, confirme que não há mais necessidade de consultar os arquivos recuperados.
+
+A rede de teste foi criada manualmente como uma rede externa ao Compose. Após remover os containers, remova também as regras temporárias de firewall e a rede:
+
+    sudo iptables -D DOCKER-USER -s 172.20.0.0/16 -j DROP
+    sudo iptables -D DOCKER-USER -s 172.20.0.0/16 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+    sudo iptables -D DOCKER-USER -s 172.20.0.0/16 -d 172.20.0.0/16 -j ACCEPT
+    sudo docker network rm infra-restore-20261229
