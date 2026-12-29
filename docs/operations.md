@@ -131,6 +131,36 @@ sudo docker compose up -d
 
 Antes de atualizar, recomenda-se verificar se existe backup recente e válido.
 
+## Permissões dos dados
+
+O diretório `/srv/infra-lab/data` armazena os dados persistentes dos serviços Docker, incluindo bancos SQLite, configurações e arquivos de identificação.
+
+Por conter informações potencialmente sensíveis, seu acesso é restrito ao usuário `root`.
+
+Permissões aplicadas:
+
+| Caminho | Proprietário | Permissão |
+|---|---|---|
+| `/srv/infra-lab/data` | `root:root` | `700` |
+| `/srv/infra-lab/data/beszel/id_ed25519` | `root:root` | `600` |
+
+Os diretórios e arquivos internos mantêm suas permissões próprias para preservar o funcionamento dos containers.
+
+### Validação
+
+- A leitura dos dados por um usuário sem privilégios (`nobody`) foi bloqueada.
+- Beszel respondeu com HTTP 200.
+- Uptime Kuma respondeu com HTTP 302.
+- Os três containers permaneceram em execução.
+- O agendamento de backup permaneceu ativo.
+- O último backup apresentou `status=success`.
+
+Para verificar as permissões do diretório:
+
+    stat -c '%A %a %U:%G %n' /srv/infra-lab/data
+
+O resultado esperado é `drwx------ 700 root:root`.
+
 ## Restauração e recuperação
 
 ### Localização dos backups
