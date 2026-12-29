@@ -233,6 +233,112 @@ sudo systemctl --failed --no-pager
 
 Na auditoria realizada, nenhuma unidade apresentou falha.
 
+## Gerenciamento de logs
+
+O servidor utiliza `systemd-journald` e `rsyslog` para registrar eventos e mensagens dos serviços e do sistema.
+
+### Armazenamento dos logs
+
+O `systemd-journald` mantém registros persistentes em `/var/log/journal`, permitindo consultar eventos de inicializações anteriores.
+
+O diretório `/run/log/journal` também existe e armazena registros temporários durante a execução do sistema.
+
+Na auditoria realizada:
+
+| Item | Resultado |
+|---|---|
+| Serviço `systemd-journald` | Ativo |
+| Serviço `rsyslog` | Ativo |
+| Armazenamento persistente | `/var/log/journal` |
+| Espaço utilizado pelo journal | 40 MB |
+| Espaço total em `/var/log` | 47 MB |
+| Inicializações disponíveis | 4 |
+
+A configuração local do journald não possui limites de armazenamento explicitamente definidos. O sistema utiliza os valores padrão do systemd.
+
+Para consultar o espaço utilizado:
+
+```bash
+sudo journalctl --disk-usage
+```
+
+Para consultar o histórico de inicializações:
+
+```bash
+sudo journalctl --list-boots --no-pager
+```
+
+### Rotação dos logs
+
+O `logrotate` é responsável pela rotação periódica dos arquivos de log.
+
+A configuração global em `/etc/logrotate.conf` estabelece:
+
+- Rotação semanal.
+- Retenção de quatro rotações.
+- Criação de novos arquivos após a rotação.
+- Compressão desativada globalmente.
+
+As configurações específicas ficam em `/etc/logrotate.d/`.
+
+A configuração do rsyslog estabelece:
+
+- Rotação semanal.
+- Retenção de quatro arquivos antigos.
+- Compressão dos arquivos rotacionados.
+- Ignorar arquivos inexistentes ou vazios.
+- Execução do procedimento de atualização do rsyslog após a rotação.
+
+O agendamento é realizado pelo `logrotate.timer`, que foi identificado como ativo.
+
+Para consultar a próxima execução:
+
+```bash
+systemctl list-timers logrotate.timer --no-pager
+```
+
+### Consulta e diagnóstico
+
+Comandos úteis para consultar os registros:
+
+```bash
+# Logs gerais do sistema
+sudo journalctl -n 100 --no-pager
+
+# Logs do boot atual
+sudo journalctl -b --no-pager
+
+# Logs de uma inicialização anterior
+sudo journalctl -b -1 --no-pager
+
+# Logs de um serviço específico
+sudo journalctl -u docker.service -n 100 --no-pager
+
+# Logs do SSH
+sudo journalctl -u ssh.service -n 100 --no-pager
+
+# Espaço utilizado pelos logs
+sudo journalctl --disk-usage
+sudo du -sh /var/log
+```
+
+Para verificar a configuração do logrotate sem executar alterações:
+
+```bash
+sudo logrotate -d /etc/logrotate.conf
+```
+
+### Validação
+
+- `systemd-journald` e `rsyslog` foram identificados como ativos.
+- Os registros persistentes estão disponíveis em `/var/log/journal`.
+- Foram encontrados registros de quatro inicializações.
+- O timer do logrotate está ativo.
+- A configuração do logrotate foi analisada em modo de depuração.
+- Não foram identificados erros de configuração na análise realizada.
+
+Durante a inicialização do sistema, o journald registrou um aviso de mensagens que não foram encaminhadas ao syslog. O evento foi identificado nos registros de inicialização e permanece como ponto de atenção para futuras verificações.
+
 ### Agendamento do backup
 
 O backup do InfraLab é executado diariamente às 03:00 pelo timer `infra-backup.timer`.
