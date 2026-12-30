@@ -16,11 +16,12 @@ FINAL_FILE="$BACKUP_DIR/$BACKUP_NAME"
 ENCRYPTED_FINAL="${FINAL_FILE}.age"
 ENCRYPTED_TEMP="${ENCRYPTED_FINAL}.tmp"
 
-STATUS_FILE="$BACKUP_DIR/last-backup.status"
+STATUS_FILE="/var/lib/backup-check/last-backup.status"
 
 SERVICES_MAY_BE_STOPPED=0
 CURL_CONFIG=""
 API_RESPONSE=""
+PG_DUMP_DIR=""
 
 stop_services() {
     docker compose -f "$BASE/compose/beszel-agent/compose.yaml" stop
@@ -50,6 +51,7 @@ on_exit() {
 
     [ -z "$CURL_CONFIG" ] || rm -f "$CURL_CONFIG"
     [ -z "$API_RESPONSE" ] || rm -f "$API_RESPONSE"
+    [ -z "$PG_DUMP_DIR" ] || rm -rf -- "$PG_DUMP_DIR"
 
     if [ "$SERVICES_MAY_BE_STOPPED" -eq 1 ]; then
         echo "Reiniciando os serviços..."
@@ -75,7 +77,8 @@ on_exit() {
     printf 'status=%s\ntime=%s\nexit_code=%s\n' \
         "$status" "$timestamp" "$result" > "$STATUS_FILE.tmp"
 
-    chmod 600 "$STATUS_FILE.tmp"
+    chown root:backup-check "$STATUS_FILE.tmp"
+    chmod 640 "$STATUS_FILE.tmp"
     mv "$STATUS_FILE.tmp" "$STATUS_FILE"
 
     exit "$result"
@@ -111,7 +114,24 @@ chmod 700 "$BACKUP_DIR"
 
 trap on_exit EXIT
 
+echo "Criando dump lógico do PostgreSQL..."
+
+PG_DUMP_DIR=$(mktemp -d "$BACKUP_DIR/.postgres-dump.XXXXXX")
+
+docker exec infra-postgres \
+    pg_dump -U inframonitor -d inframonitor -Fc \
+    > "$PG_DUMP_DIR/postgres.dump"
+
+[ -s "$PG_DUMP_DIR/postgres.dump" ] || {
+    echo "ERRO: dump do PostgreSQL vazio."
+    exit 1
+}
+
+docker exec -i infra-postgres \
+    pg_restore --list < "$PG_DUMP_DIR/postgres.dump" > /dev/null
+
 echo "Parando os serviços..."
+
 SERVICES_MAY_BE_STOPPED=1
 stop_services
 
@@ -119,7 +139,9 @@ echo "Criando backup..."
 
 tar -czf "$TEMP_FILE" \
     --exclude='data/beszel-socket' \
-    -C "$BASE" compose data docs
+    --exclude='data/postgres' \
+    -C "$BASE" compose data docs \
+    -C "$PG_DUMP_DIR" postgres.dump
 
 echo "Validando arquivo..."
 

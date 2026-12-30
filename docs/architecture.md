@@ -17,6 +17,12 @@ O acesso remoto é realizado por meio do Tailscale, sem necessidade de expor dir
 | Tailscale | Conectividade privada entre dispositivos |
 | Tailscale Serve | Acesso HTTPS aos painéis pela Tailnet |
 
+O PostgreSQL é executado em um container dedicado (`infra-postgres`) e utiliza a rede Docker `infra-db`.
+
+O banco `inframonitor` armazena os dados do projeto InfraMonitor. Seus dados persistentes ficam em `data/postgres`, com acesso restrito ao usuário do PostgreSQL por meio de ACLs.
+
+A porta do PostgreSQL não é publicada no host. A comunicação com o banco ocorre pela rede Docker dedicada.
+
 ## Redes e comunicação
 
 Os serviços utilizam diferentes modos de rede:

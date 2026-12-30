@@ -4,8 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
-STATUS_FILE = Path("/srv/infra-lab/backups/last-backup.status")
-
+STATUS_FILE = Path("/var/lib/backup-check/last-backup.status")
 
 class BackupHandler(BaseHTTPRequestHandler):
 

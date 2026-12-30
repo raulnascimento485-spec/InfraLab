@@ -1,0 +1,28 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: infra-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: inframonitor
+      POSTGRES_USER: inframonitor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+    volumes:
+      - /srv/infra-lab/data/postgres:/var/lib/postgresql/data
+    networks:
+      - infra-db
+    security_opt:
+      - no-new-privileges:true
+    shm_size: 128mb
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+networks:
+  infra-db:
+    name: infra-db
+    driver: bridge

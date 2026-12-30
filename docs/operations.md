@@ -64,6 +64,23 @@ sudo systemctl status infra-backup.service --no-pager
 
 O backup é criptografado com age e enviado ao Telegram. Os arquivos locais têm retenção de 14 dias.
 
+### Backup lógico do PostgreSQL
+
+O backup do PostgreSQL é realizado por meio do `pg_dump`, utilizando o formato custom (`-Fc`).
+
+O procedimento:
+
+1. Gera um dump lógico do banco `inframonitor`.
+2. Verifica se o arquivo não está vazio.
+3. Valida a estrutura do dump com `pg_restore --list`.
+4. Inclui `postgres.dump` na raiz do arquivo TAR.
+5. Exclui `data/postgres` do TAR para evitar copiar diretamente os arquivos de um banco em execução.
+6. Remove o diretório temporário após a execução.
+
+O PostgreSQL permanece em execução durante a geração do dump. Os demais serviços são interrompidos temporariamente durante a criação do arquivo compactado.
+
+O arquivo `postgres.dump` é incluído no backup criptografado enviado ao Telegram.
+
 ## Gerenciamento dos serviços com Docker Compose
 
 Os serviços são organizados em projetos independentes.
@@ -744,6 +761,45 @@ Verificar a integridade dos bancos em modo somente leitura:
     PY
 
 O resultado esperado para cada banco é `ok`.
+
+### Restauração do PostgreSQL
+
+O dump lógico do PostgreSQL fica na raiz do arquivo TAR, com o nome `postgres.dump`.
+
+Validar a estrutura do dump sem restaurá-lo:
+
+    sudo tar -xOzf /srv/infra-lab/backups/ARQUIVO.tar.gz postgres.dump |
+      sudo docker exec -i infra-postgres pg_restore --list > /dev/null
+
+Para testar a restauração, utilizar um banco temporário, sem modificar o banco de produção.
+
+Criar um banco de teste:
+
+    sudo docker exec infra-postgres \
+      createdb -U inframonitor inframonitor_restore_test
+
+Restaurar o dump:
+
+    sudo tar -xOzf /srv/infra-lab/backups/ARQUIVO.tar.gz postgres.dump |
+      sudo docker exec -i infra-postgres \
+        pg_restore --exit-on-error --no-owner \
+        -U inframonitor -d inframonitor_restore_test
+
+Verificar as tabelas restauradas:
+
+    sudo docker exec infra-postgres \
+      psql -U inframonitor -d inframonitor_restore_test -c '\dt'
+
+Remover o banco temporário após a validação:
+
+    sudo docker exec infra-postgres \
+      dropdb --if-exists -U inframonitor inframonitor_restore_test
+
+O parâmetro `--no-owner` evita exigir que os proprietários originais existam no ambiente de teste. Os objetos restaurados ficam associados ao usuário utilizado na restauração.
+
+Nunca execute o teste diretamente sobre o banco de produção.
+
+O teste realizado em 29/12/2026 confirmou que o dump podia ser restaurado em um banco temporário sem erros. Como o banco de origem ainda não possuía tabelas ou registros do InfraMonitor, a recuperação de dados reais deverá ser validada novamente após o início da utilização do banco pela aplicação.
 
 ### Teste isolado das aplicações
 
