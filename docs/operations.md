@@ -254,6 +254,71 @@ Na auditoria realizada, nenhuma unidade apresentou falha.
 
 O servidor utiliza `systemd-journald` e `rsyslog` para registrar eventos e mensagens dos serviços e do sistema.
 
+## Logs dos containers Docker
+
+O Docker utiliza o driver `json-file` para armazenar os logs dos containers.
+
+A configuração global está definida em `/etc/docker/daemon.json`:
+
+```json
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  }
+}
+```
+
+Cada container pode armazenar até três arquivos de log, com limite de 10 MB por arquivo. Isso evita o crescimento ilimitado dos logs e ajuda a controlar o consumo de armazenamento.
+
+As alterações nos padrões globais do daemon são aplicadas a containers criados posteriormente. Para atualizar containers existentes, é necessário recriá-los.
+
+### Consultar logs
+
+Visualizar as últimas linhas de um container:
+
+```bash
+sudo docker logs --tail 50 NOME_DO_CONTAINER
+```
+
+Acompanhar logs em tempo real:
+
+```bash
+sudo docker logs -f NOME_DO_CONTAINER
+```
+
+Consultar os logs dos serviços:
+
+```bash
+sudo docker logs --tail 50 infra-postgres
+sudo docker logs --tail 50 beszel
+sudo docker logs --tail 50 beszel-agent
+sudo docker logs --tail 50 uptime-kuma
+```
+
+### Verificar a configuração de logging
+
+Consultar o driver e as opções aplicadas:
+
+```bash
+sudo docker inspect --format \
+  '{{.Name}} | driver={{.HostConfig.LogConfig.Type}} | config={{json .HostConfig.LogConfig.Config}}' \
+  NOME_DO_CONTAINER
+```
+
+Consultar o tamanho atual dos arquivos:
+
+```bash
+for container in infra-postgres beszel beszel-agent uptime-kuma; do
+    log_path=$(sudo docker inspect --format '{{.LogPath}}' "$container")
+    echo "$container:"
+    sudo du -h "$log_path"
+done
+```
+
+A configuração de logging foi validada nos quatro containers do InfraLab.
+
 ### Armazenamento dos logs
 
 O `systemd-journald` mantém registros persistentes em `/var/log/journal`, permitindo consultar eventos de inicializações anteriores.
