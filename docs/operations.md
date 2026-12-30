@@ -416,6 +416,161 @@ Na auditoria realizada, não foram identificadas portas dos serviços web public
 
 As regras existentes foram mantidas, sem alterações durante a auditoria.
 
+## Diagnóstico de rede
+
+Esta seção reúne procedimentos para verificar interfaces, endereçamento, DHCP, roteamento, DNS e conectividade do servidor.
+
+### Interfaces e endereços IP
+
+Listar interfaces e endereços IPv4:
+
+```bash
+ip -br -4 addr
+```
+
+Consultar detalhes de uma interface:
+
+```bash
+networkctl status wlp1s0 --no-pager
+```
+
+Verificar o estado das interfaces:
+
+```bash
+ip -br link
+```
+
+### DHCP e gateway
+
+Consultar a configuração de rede aplicada:
+
+```bash
+networkctl status wlp1s0 --no-pager
+```
+
+Consultar a concessão DHCP atual:
+
+```bash
+networkctl status wlp1s0 --no-pager
+```
+
+Verificar a rota padrão:
+
+```bash
+ip -4 route show default
+```
+
+Testar a comunicação com o gateway:
+
+```bash
+ping -c 4 192.168.1.1
+```
+
+### Roteamento
+
+Consultar as rotas IPv4:
+
+```bash
+ip -4 route show
+```
+
+Consultar as regras de roteamento:
+
+```bash
+ip -4 rule show
+```
+
+Verificar a rota escolhida para um destino:
+
+```bash
+ip -4 route get 1.1.1.1
+```
+
+Para verificar a rota até um dispositivo da Tailnet:
+
+```bash
+ip -4 route get <IP_TAILSCALE>
+```
+
+### Resolução DNS
+
+Consultar o estado dos resolvedores:
+
+```bash
+resolvectl status
+```
+
+Consultar os servidores DNS de uma interface:
+
+```bash
+resolvectl status wlp1s0
+```
+
+Testar a resolução de um domínio público:
+
+```bash
+resolvectl query google.com
+```
+
+Testar a resolução de um dispositivo da Tailnet:
+
+```bash
+resolvectl query <NOME_DO_DISPOSITIVO>.<DOMINIO_TAILNET>
+```
+
+Verificar o resolvedor configurado em `/etc/resolv.conf`:
+
+```bash
+readlink -f /etc/resolv.conf
+```
+
+### Testes de conectividade
+
+Testar a comunicação com o gateway:
+
+```bash
+ping -c 4 192.168.1.1
+```
+
+Testar a conectividade IPv4 com um destino externo:
+
+```bash
+ping -4 -c 4 1.1.1.1
+```
+
+Testar a resolução DNS e a conectividade por nome:
+
+```bash
+getent ahosts google.com
+```
+
+Verificar a conectividade com um dispositivo da Tailnet:
+
+```bash
+tailscale ping <IP_TAILSCALE>
+```
+
+Consultar o estado dos dispositivos:
+
+```bash
+tailscale status
+```
+
+### Diagnóstico de problemas
+
+A interpretação dos resultados deve considerar as seguintes possibilidades:
+
+| Sintoma | Verificação inicial |
+|---|---|
+| Interface sem endereço IPv4 | Estado da interface e concessão DHCP |
+| Gateway inacessível | Interface Wi-Fi, sinal e conexão com o roteador |
+| IP externo inacessível | Rota padrão e conectividade com o gateway |
+| Domínio não resolve | `resolvectl status` e `resolvectl query` |
+| Dispositivo da Tailnet inacessível | `tailscale status` e `tailscale ping` |
+| Conexão via DERP | Verificar se a comunicação funciona e observar a latência |
+
+Os comandos desta seção são destinados à consulta e ao diagnóstico. Alterações de rede devem ser realizadas somente após identificar a causa do problema.
+
 ### Agendamento do backup
 
 O backup do InfraLab é executado diariamente às 03:00 pelo timer `infra-backup.timer`.
