@@ -29,6 +29,62 @@ O Beszel Agent utiliza a rede do host e se conecta ao painel por meio de `http:/
 
 O agente também utiliza o socket Unix `/beszel_socket/beszel.sock` para comunicação com o ambiente Beszel.
 
+### Rede local e endereçamento
+
+O servidor utiliza uma interface Wi-Fi para comunicação com a rede local.
+
+A configuração IPv4 é obtida automaticamente por DHCP, fornecido pelo roteador da rede.
+
+| Parâmetro | Configuração |
+|---|---|
+| Interface física | `wlp1s0` |
+| Tipo de conexão | Wi-Fi |
+| Endereço IPv4 | `192.168.1.x/24` |
+| Gateway padrão | `192.168.1.1` |
+| Servidor DNS local | `192.168.1.1` |
+| MTU | `1500` |
+
+O endereço IPv4 é atribuído pelo DHCP. O servidor utiliza o gateway da rede local para alcançar destinos externos.
+
+As redes Docker possuem sub-redes privadas independentes:
+
+| Rede | Sub-rede | Gateway |
+|---|---|---|
+| `bridge` | `172.17.0.0/16` | `172.17.0.1` |
+| `infra-kuma` | `172.18.0.0/16` | `172.18.0.1` |
+| `beszel_default` | `172.19.0.0/16` | `172.19.0.1` |
+
+A rede `infra-kuma` permite a comunicação entre o Beszel Hub e o Uptime Kuma. O Beszel Hub também participa da rede `beszel_default`.
+
+### Roteamento e resolução DNS
+
+O roteamento IPv4 utiliza a rota padrão fornecida pelo DHCP:
+
+- Destinos da rede local são alcançados diretamente pela interface Wi-Fi.
+- Destinos externos utilizam o gateway da rede local.
+- As sub-redes Docker possuem rotas internas associadas às respectivas bridges.
+- Os dispositivos da Tailnet são alcançados pela interface virtual `tailscale0`.
+
+O Tailscale utiliza roteamento próprio para encaminhar o tráfego entre os dispositivos autorizados, sem substituir a rota padrão da rede local.
+
+A resolução DNS utiliza o `systemd-resolved`:
+
+- Consultas DNS convencionais são encaminhadas ao servidor DNS da rede local.
+- Consultas referentes ao domínio privado da Tailnet são direcionadas ao DNS do Tailscale.
+- O `systemd-resolved` utiliza um resolvedor local em modo stub.
+
+O domínio privado da Tailnet e seus endereços não são publicados nesta documentação.
+
+### Comunicação pela Tailnet
+
+A comunicação administrativa entre os dispositivos ocorre por meio da rede privada do Tailscale.
+
+O servidor e os dispositivos clientes recebem endereços IPv4 privados da faixa `100.64.0.0/10`.
+
+O Tailscale pode estabelecer conexões diretas entre dispositivos ou utilizar servidores DERP como retransmissores quando uma conexão direta não está disponível.
+
+O uso de DERP mantém a comunicação funcional, embora possa aumentar a latência em comparação com uma conexão direta.
+
 ## Acesso remoto
 
 O Tailscale Serve encaminha as requisições HTTPS para os serviços locais:
