@@ -486,6 +486,14 @@ Verificar a rota escolhida para um destino:
 ip -4 route get 1.1.1.1
 ```
 
+Verificar o caminho dos pacotes até um destino externo:
+
+```bash
+tracepath -4 -m 12 1.1.1.1
+```
+
+O comando permite observar os saltos intermediários e identificar alterações no Path MTU Discovery (PMTU). Alguns equipamentos podem não responder às sondagens, sem que isso represente necessariamente uma falha de conectividade.
+
 Para verificar a rota até um dispositivo da Tailnet:
 
 ```bash
